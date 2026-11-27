@@ -174,6 +174,41 @@ host-published ports.
 Database backup and restore instructions for both local PostgreSQL and Docker
 are in [BACKUP_AND_RECOVERY.md](./BACKUP_AND_RECOVERY.md).
 
+### Cloud deployment compatibility
+
+The project includes configuration for a possible Cloudflare Pages frontend,
+Render Docker backend, and Supabase PostgreSQL database. These changes do not
+deploy the application or alter local Docker settings. See
+[DEPLOYMENT.md](./DEPLOYMENT.md) for the required provider configuration.
+
+Cloudflare Pages builds the Vite app from `frontend` with `npm run build` and
+publishes `dist`. Set the build-time variable `VITE_API_BASE_URL=/api/v1`.
+Requests stay same-origin and are routed by the Pages Function in
+`frontend/functions/api/v1/[[path]].js`; configure its server-side
+`BACKEND_ORIGIN` to the Render HTTPS origin. Do not use a `VITE_` prefix for
+that backend setting.
+
+Render should build from the repository root using `backend/Dockerfile`.
+Configure `APP_ENV=production`, `FRONTEND_ORIGIN`, and `TRUSTED_HOSTS`, and
+store the Supabase Session Pooler URL in the Render `DATABASE_URL` secret.
+Use the SQLAlchemy Psycopg 3 form
+`postgresql+psycopg://<USER>:<URL_ENCODED_PASSWORD>@<POOLER_HOST>:5432/<DATABASE>?sslmode=require`;
+copy the host and username from Supabase's Connect dialog rather than
+constructing them. Never put a real URL or password in this repository.
+
+The Pages proxy keeps browser requests on one origin so the production
+`SameSite=Lax` session cookie, CSRF checks, and credentialed Axios requests
+work together without depending on third-party cookies. API responses remain
+network-only in the PWA service worker and are not cached by the proxy.
+
+Free hosting is best-effort, not always-on: Render Free services can spin down
+after inactivity and Supabase Free projects can pause after low activity.
+Render does not offer a Mumbai region; expect cross-region database latency.
+Back up Supabase data independently before migrations and periodically
+afterward, protect the backup off-site, and test restoring it. The local
+procedures in [BACKUP_AND_RECOVERY.md](./BACKUP_AND_RECOVERY.md) do not create
+or schedule cloud backups.
+
 ### Dashboard data
 
 `GET /api/v1/dashboard/summary` returns the dashboard overview, current phase,

@@ -5,6 +5,8 @@ learning-tracker/
 ├── frontend/
 │   ├── Dockerfile              # Multi-stage production build
 │   ├── .env.example             # Vite API base URL
+│   ├── functions/
+│   │   └── api/v1/[[path]].js  # Cloudflare Pages same-origin API proxy
 │   ├── public/
 │   │   ├── favicon.svg
 │   │   ├── pwa-192x192.png
@@ -15,6 +17,7 @@ learning-tracker/
 │   └── src/
 │       ├── api/
 │       │   ├── client.js        # Axios configuration and health request
+│       │   ├── auth.js          # Login, session, CSRF and logout requests
 │       │   ├── dashboard.js     # Dashboard summary request
 │       │   ├── roadmap.js       # CRUD clients for roadmap entities
 │       │   ├── studySessions.js # Study-session CRUD and summaries
@@ -43,8 +46,11 @@ learning-tracker/
 │       ├── App.jsx              # React Router configuration
 │       ├── index.css            # Global styles and responsive design
 │       └── main.jsx             # App entry point and service worker registration
+│   ├── tests/
+│   │   └── pages-api-proxy.test.js # Proxy forwarding and cache policy tests
 ├── backend/
 │   ├── app/
+│   │   ├── auth/                # Argon2id, DB sessions, CSRF and bootstrap CLI
 │   │   ├── api/v1/              # Health, dashboard and learning CRUD routers
 │   │   │   ├── dashboard.py
 │   │   │   ├── roadmap.py
@@ -87,7 +93,7 @@ learning-tracker/
 │   │   ├── env.py
 │   │   └── versions/            # Initial schema and feature migrations
 │   ├── tests/                   # Database, API, dashboard and module tests
-│   ├── Dockerfile
+│   ├── Dockerfile               # Render PORT support and startup migrations
 │   ├── alembic.ini
 │   ├── requirements.txt         # Runtime dependencies
 │   └── requirements-dev.txt    # Runtime plus test dependencies
@@ -117,6 +123,13 @@ publishes the frontend only on a loopback host port. Runtime and test
 dependencies are separated. Deployment and PostgreSQL backup/restore
 procedures are documented in the root runbooks; local backup files are ignored
 by Git and Docker build contexts.
+
+Cloudflare Pages serves the static Vite build and routes only `/api/v1/*`
+through its server-side Function to the Render backend. The backend origin is
+configured as the Pages Function's `BACKEND_ORIGIN`, not a frontend variable.
+The frontend uses `VITE_API_BASE_URL=/api/v1`; the service worker retains
+network-only API behavior. The Render Docker build uses the repository root as
+context so its `backend/...` Dockerfile copy paths remain valid.
 
 The frontend PWA precaches the application shell and static build assets.
 API requests are network-only, the offline shell displays a connectivity
